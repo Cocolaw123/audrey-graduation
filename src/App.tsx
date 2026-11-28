@@ -5,7 +5,6 @@ import {
   Mail,
   X,
   Sparkles,
-  Plus,
   GraduationCap,
 } from 'lucide-react';
 
@@ -119,7 +118,7 @@ const RANDOM_CONGRATS = [
   'Audrey sensei can you teach me english?',
   'Audrey sensei can you teach me japanese? Audrey says Hai Hai!',
   'Good morning, Good afternoon, and Good evening, do you miss us today?',
-  'Do you see the salary of yylam? What the hell is that?'
+  'Do you see the salary of yylam? What the hell is that?',
 ];
 
 // Fisher-Yates shuffle so every bubble photo/variant appears equally often
@@ -138,7 +137,7 @@ export default function App() {
   const [audreyPhotoError, setAudreyPhotoError] = useState<boolean>(false);
   const [audreyBubbles] = useState<BubblePreset[]>(DEFAULT_AUDREY_BUBBLES);
   const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
-  const [groupMessages, setGroupMessages] = useState<GroupMessage[]>(DEFAULT_GROUP_MESSAGES);
+  const [groupMessages] = useState<GroupMessage[]>(DEFAULT_GROUP_MESSAGES);
 
   // Falling bubbles & burst animations
   const [balls, setBalls] = useState<ActiveBubble[]>([]);
@@ -149,9 +148,6 @@ export default function App() {
   // UI controls & modals
   const [isLettersOpen, setIsLettersOpen] = useState<boolean>(false);
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
-
-  // New collective message input inside modal
-  const [newLetter, setNewLetter] = useState<string>('');
 
   const nextId = useRef<number>(1);
   const bubbleBagRef = useRef<BubblePreset[]>([]);
@@ -377,7 +373,7 @@ export default function App() {
     return bubbleBagRef.current.pop() || audreyBubbles[0];
   }, [audreyBubbles]);
 
-  // Speaks graduation message aloud using browser Web Speech API
+  // Speaks graduation message aloud (switches automatically between Cantonese zh-HK and English)
   const speakMessage = useCallback(
     (text: string) => {
       if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
@@ -385,8 +381,26 @@ export default function App() {
       }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.05;
-      utterance.pitch = 1.15;
+      const hasChinese = /[\u4e00-\u9fff]/.test(text);
+
+      if (hasChinese) {
+        utterance.lang = 'zh-HK';
+        const voices = window.speechSynthesis.getVoices();
+        const hkVoice =
+          voices.find((v) => v.lang.toLowerCase() === 'zh-hk') ||
+          voices.find((v) => v.lang.toLowerCase().includes('hk')) ||
+          voices.find((v) => v.name.toLowerCase().includes('cantonese'));
+        if (hkVoice) {
+          utterance.voice = hkVoice;
+        }
+        utterance.rate = 1.05;
+        utterance.pitch = 1.1;
+      } else {
+        utterance.lang = 'en-US';
+        utterance.rate = 1.05;
+        utterance.pitch = 1.15;
+      }
+
       window.speechSynthesis.speak(utterance);
     },
     [voiceEnabled]
@@ -488,20 +502,6 @@ export default function App() {
     toastTimer.current = setTimeout(() => {
       setActiveMessage(null);
     }, 4200);
-  };
-
-  // Add a new collective message inside the modal
-  const handleAddLetter = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (!newLetter.trim()) return;
-    setGroupMessages((prev) => [
-      ...prev,
-      {
-        id: `m-${Date.now()}`,
-        text: newLetter.trim(),
-      },
-    ]);
-    setNewLetter('');
   };
 
   return (
@@ -1047,27 +1047,6 @@ export default function App() {
                 </div>
               ))}
             </div>
-
-            {/* Quick Add Note Form */}
-            <form
-              onSubmit={handleAddLetter}
-              className="p-4 bg-[#ffeaf3] border-t-2 border-[#ffb3d1] flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5"
-            >
-              <textarea
-                rows={2}
-                placeholder="Write a magical graduation wish for Audrey... ♡"
-                value={newLetter}
-                onChange={(e) => setNewLetter(e.target.value)}
-                className="flex-1 px-3.5 py-2 rounded-xl border-2 border-[#ff85b3] bg-white text-sm font-semibold text-[#701a3c] resize-none focus:outline-none focus:border-[#c084fc]"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center justify-center gap-1.5 bg-gradient-to-r from-[#ff4da6] to-[#c084fc] hover:from-[#e11d48] hover:to-[#a855f7] text-white font-black text-sm px-5 py-2.5 rounded-xl border border-white shadow-[0_3px_0_#be185d] transition cursor-pointer shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Wish</span>
-              </button>
-            </form>
           </div>
         </div>
       )}
